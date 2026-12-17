@@ -112,15 +112,17 @@ button.ghost{background:var(--card);color:var(--mute);font-size:14px;padding:8px
     c.fillText($('timer').textContent,160,167);
   }
   setInterval(draw,1000);
+  function initStream(){
+    var v=$('pv'),cv=$('pc');
+    if(cv.captureStream&&!v.srcObject){v.srcObject=cv.captureStream(10);draw();v.play().catch(function(){})}
+  }
   async function pip(){
     var v=$('pv'),cv=$('pc'),pm=$('pmsg');
     pm.textContent='';
     try{
       if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
       if(!cv.captureStream){pm.textContent='Floating window isn\u2019t supported in this browser.';return}
-      if(!v.srcObject)v.srcObject=cv.captureStream(10);
-      draw();
-      await v.play();
+      initStream();
       if(v.requestPictureInPicture)await v.requestPictureInPicture();
       else if(v.webkitSetPresentationMode)v.webkitSetPresentationMode('picture-in-picture');
       else pm.textContent='Floating window isn\u2019t supported in this browser.';
@@ -219,7 +221,7 @@ button.ghost{background:var(--card);color:var(--mute);font-size:14px;padding:8px
       $('bpm').textContent='--';$('bpm').style.color='';$('zone').textContent='';$('sub').textContent='Waiting for heart rate\u2026';
       $('timer').textContent=(parseInt($('mins').value,10)||45)+' min';$('pause').textContent='Pause';
       $('msg').textContent='';
-      $('setup').classList.add('hide');$('run').classList.remove('hide');
+      $('setup').classList.add('hide');$('run').classList.remove('hide');initStream();
       try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
     }catch(err){
       $('msg').textContent=(err&&err.name==='NotFoundError')?'No device chosen.':'Couldn\u2019t connect. '+(err&&err.message?err.message:err);
