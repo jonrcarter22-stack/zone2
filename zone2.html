@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zone 2</title>
+<meta name="claude:search" content="A minimal Zone 2 heart rate trainer. Pair a Bluetooth heart rate strap, enter your age and a session length, and it shows live bpm with a countdown timer and whether you are inside your Zone 2 range. Dark, simple, one-screen workout display.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#111;--mute:#777;--card:#f2f2f2;--ok:#1a9a4a;--low:#2f6fe4;--high:#d9382c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0c;--fg:#f4f4f4;--mute:#999;--card:#1a1a1c;--ok:#3ddc76;--low:#6aa0ff;--high:#ff6b5e}}
+:root[data-theme="dark"]{--bg:#0b0b0c;--fg:#f4f4f4;--mute:#999;--card:#1a1a1c;--ok:#3ddc76;--low:#6aa0ff;--high:#ff6b5e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+.row{display:flex;gap:12px;margin:8px 0}
+label{font-size:13px;color:var(--mute);display:block;text-align:left}
+input{width:120px;font-size:20px;padding:10px;border-radius:10px;border:0;background:var(--card);color:var(--fg)}
+button{font-size:18px;padding:14px 28px;border-radius:14px;border:0;background:var(--fg);color:var(--bg);margin-top:14px}
+button.ghost{background:var(--card);color:var(--fg)}
+#bpm{font-size:min(38vw,170px);font-weight:700;line-height:1;margin:10px 0;font-variant-numeric:tabular-nums}
+#status{font-size:22px;font-weight:600;min-height:30px}
+#range{color:var(--mute);font-size:15px;margin-top:6px}
+#msg{color:var(--high);font-size:16px;margin-top:14px;max-width:320px}
+#timer{font-size:34px;margin-top:22px;font-variant-numeric:tabular-nums}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div id="setup">
+  <h1 style="margin:0 0 14px">Zone 2</h1>
+  <div class="row">
+    <div><label>Age</label><input id="age" type="number" inputmode="numeric" min="10" max="100" value="28"></div>
+    <div><label>Minutes</label><input id="mins" type="number" inputmode="numeric" min="1" max="300" value="45"></div>
+  </div>
+  <div id="range"></div>
+  <button id="connect">Connect monitor</button>
+  <div id="msg"></div>
+  <div id="log" style="color:var(--mute);font-size:12px;margin-top:10px;max-width:320px;text-align:left;white-space:pre-wrap"></div>
+</div>
+
+<div id="run" class="hide">
+  <div id="bpm">--</div>
+  <div id="status"></div>
+  <div id="range2" style="color:var(--mute);font-size:15px"></div>
+  <div id="timer">00:00</div>
+  <button id="startstop">Start</button>
+  <button class="ghost" id="disc">Disconnect</button>
+</div>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var lo=0,hi=0,dev=null,wake=null,running=false,remain=0,tick=null,beeped=false;
+
+  function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  var logs=[];try{logs=JSON.parse(load('z2log')||'[]')}catch(e){}
+  function L(t){logs.push(t);logs=logs.slice(-8);save('z2log',JSON.stringify(logs));$('log').textContent=logs.join('\n')}
+  L('page loaded');
+  window.addEventListener('beforeunload',function(){L('page unloading')});
+  window.addEventListener('pagehide',function(){L('pagehide')});
+  window.addEventListener('error',function(e){L('js error: '+e.message)});
+  window.addEventListener('unhandledrejection',function(e){L('rejection: '+(e.reason&&e.reason.message||e.reason))});
+  var a=load('z2age'),m=load('z2mins');
+  if(a)$('age').value=a; if(m)$('mins').value=m;
+
+  function calc(){
+    var age=parseInt($('age').value,10)||28;
+    var max=220-age;
+    lo=Math.round(max*0.6); hi=Math.round(max*0.7);
+    $('range').textContent='Zone 2: '+lo+'–'+hi+' bpm';
+    $('range2').textContent='Zone 2: '+lo+'–'+hi+' bpm';
+  }
+  $('age').addEventListener('input',calc); calc();
+
+  function fmt(s){var mm=Math.floor(s/60),ss=s%60;return (mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss}
+
+  function setBpm(v){
+    $('bpm').textContent=v;
+    var c,t;
+    if(v<lo){c='var(--low)';t='Too low – pick it up'}
+    else if(v>hi){c='var(--high)';t='Too high – ease off'}
+    else{c='var(--ok)';t='In Zone 2'}
+    $('bpm').style.color=c;$('status').style.color=c;$('status').textContent=t;
+  }
+
+  function onData(e){
+    var d=e.target.value,f=d.getUint8(0);
+    var v=(f&1)?d.getUint16(1,true):d.getUint8(1);
+    if(v>0)setBpm(v);
+  }
+
+  async function connect(){
+    $('msg').textContent='';
+    if(!navigator.bluetooth){
+      $('msg').textContent='Web Bluetooth isn’t available here. On iPhone, open this page in the Bluefy browser.';
+      return;
+    }
+    try{
+      save('z2age',$('age').value);save('z2mins',$('mins').value);
+      L('picker opened');
+      dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+      L('chosen: '+(dev.name||'?'));
+      dev.addEventListener('gattserverdisconnected',function(){
+        L('strap disconnected');
+        $('status').textContent='Disconnected';$('status').style.color='var(--mute)';
+      });
+      var stage='connecting',ch=null,last=null;
+      for(var i=1;i<=3&&!ch;i++){
+        try{
+          $('msg').textContent='Connecting… (try '+i+' of 3)';
+          stage='connecting to strap';
+          var srv=await dev.gatt.connect();
+          await new Promise(function(r){setTimeout(r,800)});
+          stage='finding heart rate service';
+          var svc=await srv.getPrimaryService('heart_rate');
+          stage='opening heart rate data';
+          var c=await svc.getCharacteristic('heart_rate_measurement');
+          stage='starting notifications';
+          await c.startNotifications();
+          ch=c;L('notifications on');
+        }catch(e){
+          last='Failed while '+stage+': '+(e&&e.message?e.message:e);L(last);
+          try{dev.gatt.disconnect()}catch(x){}
+          await new Promise(function(r){setTimeout(r,1000)});
+        }
+      }
+      if(!ch)throw new Error(last);
+      ch.addEventListener('characteristicvaluechanged',onData);
+      remain=(parseInt($('mins').value,10)||45)*60;
+      $('timer').textContent=fmt(remain);
+      $('setup').classList.add('hide');$('run').classList.remove('hide');
+      $('status').textContent='Waiting for heart rate…';
+      try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
+    }catch(err){
+      L('error: '+(err&&err.name)+' '+(err&&err.message));$('msg').textContent=(err&&err.name==='NotFoundError')?'No device chosen.':'Couldn’t connect. '+(err&&err.message?err.message:err);
+    }
+  }
+
+  function toggle(){
+    if(running){clearInterval(tick);running=false;$('startstop').textContent='Resume';return}
+    running=true;beeped=false;$('startstop').textContent='Pause';
+    tick=setInterval(function(){
+      remain--;$('timer').textContent=fmt(Math.max(remain,0));
+      if(remain<=0){
+        clearInterval(tick);running=false;$('startstop').textContent='Start';
+        $('timer').textContent='Done';
+        if(navigator.vibrate)navigator.vibrate([400,150,400]);
+      }
+    },1000);
+  }
+
+  function disc(){
+    clearInterval(tick);running=false;
+    try{if(dev&&dev.gatt.connected)dev.gatt.disconnect()}catch(e){}
+    try{if(wake)wake.release()}catch(e){}
+    $('run').classList.add('hide');$('setup').classList.remove('hide');
+    $('bpm').textContent='--';$('startstop').textContent='Start';
+  }
+
+  $('connect').addEventListener('click',connect);
+  $('startstop').addEventListener('click',toggle);
+  $('disc').addEventListener('click',disc);
+})();
+</script>
+</body>
+</html>
