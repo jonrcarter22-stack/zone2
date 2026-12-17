@@ -3,85 +3,141 @@
 <head>
 <meta charset="utf-8">
 <title>Zone 2</title>
-<meta name="claude:search" content="A minimal Zone 2 heart rate trainer. Pair a Bluetooth heart rate strap, enter your age and a session length, and it shows live bpm with a countdown timer and whether you are inside your Zone 2 range. Dark, simple, one-screen workout display.">
+<meta name="claude:search" content="A minimal heart rate zone trainer. Pair a Bluetooth heart rate strap, pick a session length, and it shows live bpm with the current zone from 1 to 4. A small countdown timer starts automatically and stays out of the way. Dark, simple, one-screen workout display.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#fff;--fg:#111;--mute:#777;--card:#f2f2f2;--ok:#1a9a4a;--low:#2f6fe4;--high:#d9382c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0c;--fg:#f4f4f4;--mute:#999;--card:#1a1a1c;--ok:#3ddc76;--low:#6aa0ff;--high:#ff6b5e}}
-:root[data-theme="dark"]{--bg:#0b0b0c;--fg:#f4f4f4;--mute:#999;--card:#1a1a1c;--ok:#3ddc76;--low:#6aa0ff;--high:#ff6b5e}
+:root{--bg:#fff;--fg:#111;--mute:#8a8a8a;--card:#f2f2f2;--z1:#2f6fe4;--z2:#1a9a4a;--z3:#e08a00;--z4:#d9382c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0c;--fg:#f4f4f4;--mute:#8a8a8a;--card:#1a1a1c;--z1:#6aa0ff;--z2:#3ddc76;--z3:#ffb02e;--z4:#ff6b5e}}
+:root[data-theme="dark"]{--bg:#0b0b0c;--fg:#f4f4f4;--mute:#8a8a8a;--card:#1a1a1c;--z1:#6aa0ff;--z2:#3ddc76;--z3:#ffb02e;--z4:#ff6b5e}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
-.row{display:flex;gap:12px;margin:8px 0}
-label{font-size:13px;color:var(--mute);display:block;text-align:left}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;text-align:center}
+#setup,#run{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.hide{display:none!important}
+h1{margin:0 0 16px}
+label{font-size:13px;color:var(--mute);display:block;text-align:left;margin-bottom:4px}
 input{width:120px;font-size:20px;padding:10px;border-radius:10px;border:0;background:var(--card);color:var(--fg)}
-button{font-size:18px;padding:14px 28px;border-radius:14px;border:0;background:var(--fg);color:var(--bg);margin-top:14px}
-button.ghost{background:var(--card);color:var(--fg)}
-#bpm{font-size:min(38vw,170px);font-weight:700;line-height:1;margin:10px 0;font-variant-numeric:tabular-nums}
-#status{font-size:22px;font-weight:600;min-height:30px}
-#range{color:var(--mute);font-size:15px;margin-top:6px}
-#msg{color:var(--high);font-size:16px;margin-top:14px;max-width:320px}
-#timer{font-size:34px;margin-top:22px;font-variant-numeric:tabular-nums}
-.hide{display:none}
+.row{display:flex;gap:12px;margin:8px 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:320px;margin-top:10px}
+.chip{font-size:15px;padding:8px 14px;border-radius:20px;border:0;background:var(--card);color:var(--fg);margin:0}
+.chip.on{background:var(--fg);color:var(--bg)}
+button{font-size:18px;padding:14px 28px;border-radius:14px;border:0;background:var(--fg);color:var(--bg);margin-top:16px}
+button.ghost{background:var(--card);color:var(--mute);font-size:14px;padding:8px 16px;margin:0 4px}
+#zones{color:var(--mute);font-size:13px;margin-top:12px;max-width:300px;line-height:1.5}
+#msg{color:var(--z4);font-size:16px;margin-top:14px;max-width:320px}
+#bpm{font-size:min(38vw,170px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#zone{font-size:40px;font-weight:700;margin-top:6px}
+#sub{color:var(--mute);font-size:15px;margin-top:6px;min-height:20px}
+#foot{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);color:var(--mute)}
+#timer{font-size:15px;margin-bottom:10px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <div id="setup">
-  <h1 style="margin:0 0 14px">Zone 2</h1>
+  <h1>Zone Trainer</h1>
   <div class="row">
     <div><label>Age</label><input id="age" type="number" inputmode="numeric" min="10" max="100" value="28"></div>
-    <div><label>Minutes</label><input id="mins" type="number" inputmode="numeric" min="1" max="300" value="45"></div>
+    <div><label>Minutes</label><input id="mins" type="number" inputmode="numeric" min="1" max="600" value="45"></div>
   </div>
-  <div id="range"></div>
+  <div class="chips" id="chips">
+    <button class="chip" data-m="20">20</button>
+    <button class="chip" data-m="30">30</button>
+    <button class="chip" data-m="45">45</button>
+    <button class="chip" data-m="60">60</button>
+    <button class="chip" data-m="90">90</button>
+  </div>
+  <div id="zones"></div>
   <button id="connect">Connect monitor</button>
   <div id="msg"></div>
-  <div id="log" style="color:var(--mute);font-size:12px;margin-top:10px;max-width:320px;text-align:left;white-space:pre-wrap"></div>
 </div>
 
 <div id="run" class="hide">
   <div id="bpm">--</div>
-  <div id="status"></div>
-  <div id="range2" style="color:var(--mute);font-size:15px"></div>
-  <div id="timer">00:00</div>
-  <button id="startstop">Start</button>
-  <button class="ghost" id="disc">Disconnect</button>
+  <div id="zone"></div>
+  <div id="sub"></div>
+  <div id="foot">
+    <div id="timer"></div>
+    <button class="ghost" id="pause">Pause</button>
+    <button class="ghost" id="disc">End</button>
+  </div>
 </div>
 
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
-  var lo=0,hi=0,dev=null,wake=null,running=false,remain=0,tick=null,beeped=false;
+  var dev=null,wake=null,tick=null,started=false,paused=false,done=false,endAt=0,left=0,actx=null;
+  var Z={l2:115,h2:134,h3:154};
 
   function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
   function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
-  var logs=[];try{logs=JSON.parse(load('z2log')||'[]')}catch(e){}
-  function L(t){logs.push(t);logs=logs.slice(-8);save('z2log',JSON.stringify(logs));$('log').textContent=logs.join('\n')}
-  L('page loaded');
-  window.addEventListener('beforeunload',function(){L('page unloading')});
-  window.addEventListener('pagehide',function(){L('pagehide')});
-  window.addEventListener('error',function(e){L('js error: '+e.message)});
-  window.addEventListener('unhandledrejection',function(e){L('rejection: '+(e.reason&&e.reason.message||e.reason))});
   var a=load('z2age'),m=load('z2mins');
   if(a)$('age').value=a; if(m)$('mins').value=m;
 
   function calc(){
-    var age=parseInt($('age').value,10)||28;
-    var max=220-age;
-    lo=Math.round(max*0.6); hi=Math.round(max*0.7);
-    $('range').textContent='Zone 2: '+lo+'–'+hi+' bpm';
-    $('range2').textContent='Zone 2: '+lo+'–'+hi+' bpm';
+    var age=parseInt($('age').value,10)||28,max=220-age;
+    Z.l2=Math.round(max*0.6);Z.h2=Math.round(max*0.7);Z.h3=Math.round(max*0.8);
+    $('zones').textContent='Z1 under '+Z.l2+' \u00b7 Z2 '+Z.l2+'\u2013'+Z.h2+' \u00b7 Z3 '+(Z.h2+1)+'\u2013'+Z.h3+' \u00b7 Z4 '+(Z.h3+1)+'+';
   }
-  $('age').addEventListener('input',calc); calc();
+  function chips(){
+    var v=$('mins').value;
+    Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){
+      c.classList.toggle('on',c.getAttribute('data-m')===String(v));
+    });
+  }
+  $('age').addEventListener('input',calc);
+  $('mins').addEventListener('input',chips);
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){
+    c.addEventListener('click',function(){$('mins').value=c.getAttribute('data-m');chips()});
+  });
+  calc();chips();
 
-  function fmt(s){var mm=Math.floor(s/60),ss=s%60;return (mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss}
+  function zoneOf(v){return v<Z.l2?1:v<=Z.h2?2:v<=Z.h3?3:4}
+  var names={1:'Z1 \u00b7 below target',2:'Z2 \u00b7 target zone',3:'Z3 \u00b7 above target',4:'Z4 \u00b7 well above target'};
 
   function setBpm(v){
-    $('bpm').textContent=v;
-    var c,t;
-    if(v<lo){c='var(--low)';t='Too low – pick it up'}
-    else if(v>hi){c='var(--high)';t='Too high – ease off'}
-    else{c='var(--ok)';t='In Zone 2'}
-    $('bpm').style.color=c;$('status').style.color=c;$('status').textContent=t;
+    var n=zoneOf(v),c='var(--z'+n+')';
+    $('bpm').textContent=v;$('bpm').style.color=c;
+    $('zone').textContent='Zone '+n;$('zone').style.color=c;
+    $('sub').textContent=n===1?'Pick it up':n===2?'':'Ease off';
+    if(!started)startTimer();
+  }
+
+  function render(){
+    if(done){$('timer').textContent='Time\u2019s up';return}
+    var s=Math.max(0,left);
+    $('timer').textContent=(s>60?Math.ceil(s/60)+' min left':s+' s left')+(paused?' (paused)':'');
+  }
+  function beep(){
+    try{
+      if(!actx)return;
+      [0,0.35,0.7].forEach(function(t){
+        var o=actx.createOscillator(),g=actx.createGain();
+        o.frequency.value=880;g.gain.value=0.2;o.connect(g);g.connect(actx.destination);
+        o.start(actx.currentTime+t);o.stop(actx.currentTime+t+0.2);
+      });
+    }catch(e){}
+  }
+  function step(){
+    if(paused||done)return;
+    left=Math.ceil((endAt-Date.now())/1000);
+    if(left<=0){
+      done=true;clearInterval(tick);render();beep();
+      if(navigator.vibrate)navigator.vibrate([400,150,400]);
+      return;
+    }
+    render();
+  }
+  function startTimer(){
+    started=true;paused=false;done=false;
+    left=(parseInt($('mins').value,10)||45)*60;
+    endAt=Date.now()+left*1000;
+    clearInterval(tick);tick=setInterval(step,1000);render();
+  }
+  function togglePause(){
+    if(!started||done)return;
+    if(!paused){paused=true;left=Math.ceil((endAt-Date.now())/1000);$('pause').textContent='Resume'}
+    else{paused=false;endAt=Date.now()+left*1000;$('pause').textContent='Pause'}
+    render();
   }
 
   function onData(e){
@@ -89,77 +145,63 @@ button.ghost{background:var(--card);color:var(--fg)}
     var v=(f&1)?d.getUint16(1,true):d.getUint8(1);
     if(v>0)setBpm(v);
   }
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 
   async function connect(){
     $('msg').textContent='';
     if(!navigator.bluetooth){
-      $('msg').textContent='Web Bluetooth isn’t available here. On iPhone, open this page in the Bluefy browser.';
+      $('msg').textContent='Web Bluetooth isn\u2019t available here. On iPhone, open this page in the Bluefy browser.';
       return;
     }
     try{
       save('z2age',$('age').value);save('z2mins',$('mins').value);
-      L('picker opened');
+      try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
       dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
-      L('chosen: '+(dev.name||'?'));
       dev.addEventListener('gattserverdisconnected',function(){
-        L('strap disconnected');
-        $('status').textContent='Disconnected';$('status').style.color='var(--mute)';
+        $('sub').textContent='Strap disconnected';
       });
       var stage='connecting',ch=null,last=null;
       for(var i=1;i<=3&&!ch;i++){
         try{
-          $('msg').textContent='Connecting… (try '+i+' of 3)';
+          $('msg').textContent='Connecting\u2026 (try '+i+' of 3)';
           stage='connecting to strap';
           var srv=await dev.gatt.connect();
-          await new Promise(function(r){setTimeout(r,800)});
+          await sleep(800);
           stage='finding heart rate service';
           var svc=await srv.getPrimaryService('heart_rate');
           stage='opening heart rate data';
           var c=await svc.getCharacteristic('heart_rate_measurement');
           stage='starting notifications';
           await c.startNotifications();
-          ch=c;L('notifications on');
+          ch=c;
         }catch(e){
-          last='Failed while '+stage+': '+(e&&e.message?e.message:e);L(last);
+          last='Failed while '+stage+': '+(e&&e.message?e.message:e);
           try{dev.gatt.disconnect()}catch(x){}
-          await new Promise(function(r){setTimeout(r,1000)});
+          await sleep(1000);
         }
       }
       if(!ch)throw new Error(last);
       ch.addEventListener('characteristicvaluechanged',onData);
-      remain=(parseInt($('mins').value,10)||45)*60;
-      $('timer').textContent=fmt(remain);
+      started=false;paused=false;done=false;
+      $('bpm').textContent='--';$('bpm').style.color='';$('zone').textContent='';$('sub').textContent='Waiting for heart rate\u2026';
+      $('timer').textContent=(parseInt($('mins').value,10)||45)+' min';$('pause').textContent='Pause';
+      $('msg').textContent='';
       $('setup').classList.add('hide');$('run').classList.remove('hide');
-      $('status').textContent='Waiting for heart rate…';
       try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
     }catch(err){
-      L('error: '+(err&&err.name)+' '+(err&&err.message));$('msg').textContent=(err&&err.name==='NotFoundError')?'No device chosen.':'Couldn’t connect. '+(err&&err.message?err.message:err);
+      $('msg').textContent=(err&&err.name==='NotFoundError')?'No device chosen.':'Couldn\u2019t connect. '+(err&&err.message?err.message:err);
     }
   }
 
-  function toggle(){
-    if(running){clearInterval(tick);running=false;$('startstop').textContent='Resume';return}
-    running=true;beeped=false;$('startstop').textContent='Pause';
-    tick=setInterval(function(){
-      remain--;$('timer').textContent=fmt(Math.max(remain,0));
-      if(remain<=0){
-        clearInterval(tick);running=false;$('startstop').textContent='Start';
-        $('timer').textContent='Done';
-        if(navigator.vibrate)navigator.vibrate([400,150,400]);
-      }
-    },1000);
-  }
-
   function disc(){
-    clearInterval(tick);running=false;
+    clearInterval(tick);started=false;
     try{if(dev&&dev.gatt.connected)dev.gatt.disconnect()}catch(e){}
     try{if(wake)wake.release()}catch(e){}
     $('run').classList.add('hide');$('setup').classList.remove('hide');
-    $('bpm').textContent='--';$('startstop').textContent='Start';
   }
 
   $('connect').addEventListener('click',connect);
-  $('startstop').addEventListener('click',toggle);
+  $('pause').addEventListener('click',togglePause);
   $('disc').addEventListener('click',disc);
 })();
 </script>
