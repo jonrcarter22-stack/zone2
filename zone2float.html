@@ -61,6 +61,7 @@ button.ghost{background:var(--card);color:var(--mute);font-size:14px;padding:8px
     <button class="ghost" id="pip">Float</button>
     <button class="ghost" id="pause">Pause</button>
     <button class="ghost" id="disc">End</button>
+    <div style="font-size:11px;margin-top:10px">build 5</div>
   </div>
 </div>
 
@@ -123,6 +124,9 @@ button.ghost{background:var(--card);color:var(--mute);font-size:14px;padding:8px
       if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
       if(!cv.captureStream){pm.textContent='Floating window isn\u2019t supported in this browser.';return}
       initStream();
+      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){
+        v.webkitSetPresentationMode('picture-in-picture');return;
+      }
       if(v.requestPictureInPicture)await v.requestPictureInPicture();
       else if(v.webkitSetPresentationMode)v.webkitSetPresentationMode('picture-in-picture');
       else pm.textContent='Floating window isn\u2019t supported in this browser.';
